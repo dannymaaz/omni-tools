@@ -1,5 +1,7 @@
 import { InitialValuesType, RandomNumberResult } from './types';
 
+const DECIMAL_PRECISION = 100;
+
 /**
  * Generate random numbers within a specified range
  */
@@ -23,7 +25,11 @@ export function generateRandomNumbers(
     throw new Error('Count must be greater than 0');
   }
 
-  if (!allowDuplicates && count > maxValue - minValue + 1) {
+  const availableNumbers = allowDuplicates
+    ? null
+    : createUniqueNumberPool(minValue, maxValue, allowDecimals);
+
+  if (availableNumbers && count > availableNumbers.length) {
     throw new Error(
       'Cannot generate unique numbers: count exceeds available range'
     );
@@ -41,37 +47,18 @@ export function generateRandomNumbers(
       );
       numbers.push(randomNumber);
     }
-  } else {
-    // Generate unique random numbers
-    const availableNumbers = new Set<number>();
-
-    // Create a pool of available numbers
-    for (let i = minValue; i <= maxValue; i++) {
-      if (allowDecimals) {
-        // For decimals, we need to generate more granular values
-        for (let j = 0; j < 100; j++) {
-          availableNumbers.add(i + j / 100);
-        }
-      } else {
-        availableNumbers.add(i);
-      }
-    }
-
-    const availableArray = Array.from(availableNumbers);
-
+  } else if (availableNumbers) {
     // Shuffle the available numbers
-    for (let i = availableArray.length - 1; i > 0; i--) {
+    for (let i = availableNumbers.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      [availableArray[i], availableArray[j]] = [
-        availableArray[j],
-        availableArray[i]
+      [availableNumbers[i], availableNumbers[j]] = [
+        availableNumbers[j],
+        availableNumbers[i]
       ];
     }
 
     // Take the first 'count' numbers
-    for (let i = 0; i < Math.min(count, availableArray.length); i++) {
-      numbers.push(availableArray[i]);
-    }
+    numbers.push(...availableNumbers.slice(0, count));
   }
 
   // Sort if requested
@@ -87,6 +74,30 @@ export function generateRandomNumbers(
     hasDuplicates: !allowDuplicates && hasDuplicatesInArray(numbers),
     isSorted: sortResults
   };
+}
+
+function createUniqueNumberPool(
+  min: number,
+  max: number,
+  allowDecimals: boolean
+): number[] {
+  if (!allowDecimals) {
+    const firstInteger = Math.ceil(min);
+    const lastInteger = Math.floor(max);
+
+    return Array.from(
+      { length: Math.max(0, lastInteger - firstInteger + 1) },
+      (_, index) => firstInteger + index
+    );
+  }
+
+  const firstHundredth = Math.ceil(min * DECIMAL_PRECISION);
+  const lastHundredth = Math.floor(max * DECIMAL_PRECISION);
+
+  return Array.from(
+    { length: Math.max(0, lastHundredth - firstHundredth + 1) },
+    (_, index) => (firstHundredth + index) / DECIMAL_PRECISION
+  );
 }
 
 /**
